@@ -32,9 +32,10 @@ valid_items=(
 #
 # Function to check if an item is in an array
 contains_element() {
+	local element="${1}"
 	shift
-	for arg in "${@:1}"; do
-		[[ ${arg} == "${1}" ]] && return 0
+	for arg in "${@}"; do
+		[[ ${arg} == "${element}" ]] && return 0
 	done
 	return 1
 }
