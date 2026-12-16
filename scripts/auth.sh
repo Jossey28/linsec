@@ -182,7 +182,7 @@ freebsd)
 	trap '[[ -f base.txz ]] && rm -v base.txz' EXIT
 	base_sys_url="https://download.freebsd.org/releases/$(uname -m)/$(freebsd-version | cut -d '-' -f 1,2)/base.txz"
 	log i "Fetching base system image from ${base_sys_url@Q}..."
-	fetch -o base.txz -a -s -r "${base_sys_url}" 2>&1 1>&2 | log e || exit 12
+	fetch -o base.txz -a -r "${base_sys_url}" 2>&1 1>&2 | log e || exit 12
 	#
 	# Backup existing /etc/pam.d directory and extract base.
 	mv /etc/pam.d{,'.bak'}
