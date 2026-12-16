@@ -186,6 +186,7 @@ freebsd)
 	#
 	# Backup existing /etc/pam.d directory and extract base.
 	mv /etc/pam.d{,'.bak'}
+	# TODO: THIS IS WRONG
 	tar -x -f base.txz -C /etc/pam.d/ etc/pam.d
 	#
 	# Audit PAM configuration overrides
