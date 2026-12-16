@@ -14,7 +14,7 @@ declare -r -x LD_PRELOAD=''
 ABSOLUTE_SELF="$(realpath -- "${0}")"
 BASE_DIR="$(dirname -- "$(realpath -- "${0}")")"
 cd "${BASE_DIR}" || exit 1
-[[ -d './bash-lib' ]] || exit 2
+[[ -d bash-lib ]] || exit 2
 for function in ./bash-lib/*.sh; do
 	source "${function}"
 done
@@ -52,7 +52,7 @@ unset builtin
 # Load users into arrays by type
 # Store OS details in an associative array
 # Store package manager in variable
-log_dir="$(pwd)/logs/$(date)" && mkdir -p "${log_dir}" || exit 3
+log_dir="$(pwd)/logs/$(date +%s)" && mkdir -p "${log_dir}" || exit 3
 init="$(ps -p 1 -o comm=)"
 set -o pipefail
 shopt -s nullglob
@@ -98,7 +98,7 @@ log i 'Running environment checks...'
 # 4. Is the output a terminal?
 [[ ${BASH_SOURCE[0]} == "${0}" ]] || errors+=('script cannot be sourced and requires Bash interpreter.')
 [[ ${EUID} -eq 0 ]] || errors+=("UID 0 required—try: sudo '${ABSOLUTE_SELF}.")
-[[ ${init} =~ ^(systemd|init)$ ]] || errors+=('your system must be using SystemD or init).')
+[[ ${init} =~ ^(systemd|init)$ ]] || errors+=('your system must be using SystemD or init.')
 [[ -t 0 ]] || errors+=('interactive terminal required.')
 ((${#pkg_backend})) || errors+=('unable to find supported package manager in PATH variable.')
 ((${#id_bounds[@]} == 8)) || errors+=("unable to completely detect this system's UID and GID boundings; check '/etc/login.defs'.")
