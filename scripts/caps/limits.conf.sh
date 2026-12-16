@@ -65,7 +65,7 @@ until ((pass)); do
 			{ [[ ${domain} =~ ^([0-9a-zA-Z_.-]{1,32})$ ]] && getent passwd "${BASH_REMATCH[1]}" &>/dev/null; }
 		} || ! {
 			[[ ${type} =~ ^(soft|hard|-)$ ]] &&
-			[[ ${value} =~ ^(-1|[0-9]+|unlimited)$ ]] &&
+			[[ ${value} =~ ^(-?[0-9]+|unlimited)$ ]] &&
 			contains_element "${item}" "${valid_items[@]}"
 		}; then
 			pass=0
