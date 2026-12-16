@@ -177,7 +177,6 @@ debian)
 	((${#selections[@]})) && DEBIAN_FRONTEND=noninteractive pam-auth-update --force --package --enable unix limits mkhomedir sss umask "${args[@]}"
 	;;
 freebsd)
-	# TODO: TESTING NEEDED
 	# Download base image for FreeBSD system
 	trap '[[ -f base.txz ]] && rm -v base.txz' EXIT
 	base_sys_url="https://download.freebsd.org/releases/$(uname -m)/$(freebsd-version | cut -d '-' -f 1,2)/base.txz"
