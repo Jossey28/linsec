@@ -8,7 +8,7 @@
 # Environment Setup
 #
 # CD into the script's parent directory.
-umask 027
+umask 077
 shopt -s nullglob
 declare -rx LD_PRELOAD=''
 ABSOLUTE_SELF="$(realpath -- "${0}")"
@@ -54,7 +54,6 @@ unset builtin
 # Store package manager in variable
 log_dir="$(pwd)/logs/$(date)" && mkdir -p "${log_dir}" || exit 3
 init="$(ps -p 1 -o comm=)"
-umask 077
 set -o pipefail
 shopt -s nullglob
 declare -A id_bounds=(
