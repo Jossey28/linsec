@@ -10,7 +10,7 @@
 # CD into the script's parent directory.
 umask 077
 shopt -s nullglob
-declare -rx LD_PRELOAD=''
+declare -r -x LD_PRELOAD=''
 ABSOLUTE_SELF="$(realpath -- "${0}")"
 BASE_DIR="$(dirname -- "$(realpath -- "${0}")")"
 cd "${BASE_DIR}" || exit 1
