@@ -16,6 +16,6 @@ jobs:
           git config user.name "bot"
           git config user.email "bot@users.noreply.github.com"
           curl https://raw.githubusercontent.com/trumb/nginx-hardening/refs/heads/main/security-hardening.conf > cnf/nginx/security-hardening.conf || exit 1
-          git add cnf/security-hardening.conf
-          git diff --cached --quiet || git commit -m "update(cnf/security-hardening.conf): pull upstream changes."
+          git add cnf/nginx/security-hardening.conf
+          git diff --cached --quiet || git commit -m "update(cnf/nginx/security-hardening.conf): pull upstream changes."
           git push
