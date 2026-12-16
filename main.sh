@@ -68,9 +68,9 @@ declare -A id_bounds=(
 )
 while IFS=' ' read -r -d $'\n' key value; do
 	id_bounds["${key#'#'}"]="${value}"
-done < <(awk '/^#?[[:space:]]*(SYS_)?(U|G)ID_(MIN|MAX)/ {print $1, $2}' /etc/login.defs)
-mapfile -t passwd < /etc/passwd
-mapfile -t group < /etc/group
+done < <(awk '/^#?[[:space:]]*(SYS_)?(U|G)ID_(MIN|MAX)[[:space:]]+[[:digit:]]+/ {print $1, $2}' /etc/login.defs)
+mapfile -t passwd_arr </etc/passwd
+mapfile -t groups_arr </etc/group
 declare -A os_info
 while IFS='=' read -r key value; do
 	value="${value%\"}"
