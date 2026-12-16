@@ -213,7 +213,7 @@ PASS_WARN_AGE=27
 reconfig -x replace PASS_MIN_DAYS "${PASS_MIN_DAYS}" /etc/login.defs
 reconfig -x replace PASS_MAX_DAYS "${PASS_MAX_DAYS}" /etc/login.defs
 reconfig -x replace PASS_WARN_AGE "${PASS_WARN_AGE}" /etc/login.defs
-for entry in "${passwd[@]}"; do
+for entry in "${passwd_arr[@]}"; do
 	IFS=':' read -r -d $'\n' user _ _ _ _ _ shell <<<"${entry}"
 	[[ ${shell} =~ /('nologin'|'false')$ || ${user} == "$(logname)" ]] && continue
 	timestamp="$(date +%Y-%m-%d)"
