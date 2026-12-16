@@ -13,7 +13,3 @@ deb-src http://archive.ubuntu.com/ubuntu/ CODENAME-backports main restricted uni
 # Partner Repo
 deb http://archive.canonical.com/ubuntu CODENAME partner
 deb-src http://archive.canonical.com/ubuntu CODENAME partner
-
-# Extras Repo
-deb http://extras.ubuntu.com/ubuntu CODENAME main
-deb-src http://extras.ubuntu.com/ubuntu CODENAME main
