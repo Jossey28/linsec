@@ -81,7 +81,7 @@ for pkg_backend in apt-get dnf yum pacman pkg; do
 	hash "${pkg_backend}" &>/dev/null && break
 	unset pkg_backend
 done
-export log_dir init int_users sys_users all_users os_info pkg_backend id_bounds
+export log_dir init os_info pkg_backend id_bounds passwd group
 
 
 
