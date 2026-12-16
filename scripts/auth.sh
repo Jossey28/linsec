@@ -7,6 +7,17 @@
 #
 # Environment Setup
 #
+# Resolve the distro family once
+case "${os_info['ID']} ${os_info['ID_LIKE']}" in
+*fedora*)          family='fedora'  ;;
+*debian*|*ubuntu*) family='debian'  ;;
+*freebsd*)         family='freebsd' ;;
+*)
+	log e 'unsupported operating system'
+	exit 11
+	;;
+esac
+#
 # Menu text slug
 declare -A slug=(
 	['Enforce password quality']='pwquality'
@@ -37,17 +48,6 @@ declare -A files=(
 #
 # Query user for configuration options
 mapfile -t -d '' selections < <(PS2='Select patches to apply.' cl-new -m -o "${!slug[@]}")
-#
-# Resolve the distro family once
-case "${os_info['ID']} ${os_info['ID_LIKE']}" in
-*fedora*)          family='fedora'  ;;
-*debian*|*ubuntu*) family='debian'  ;;
-*freebsd*)         family='freebsd' ;;
-*)
-	log e 'unsupported operating system'
-	exit 11
-	;;
-esac
 
 
 
