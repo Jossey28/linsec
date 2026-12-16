@@ -30,7 +30,7 @@ until hash "${EDITOR}" &>/dev/null; do
 done
 #
 # Performance optimizations—not strictly necessary but great to have enabled.
-for cmd in cut head logname mkfifo mktmp realpath seq sleep tee tty uname ln unlink whoami; do
+for cmd in cut head logname mkfifo mktemp realpath seq sleep tee tty uname ln unlink whoami; do
 	path="/usr/lib/bash/${cmd}"
 	[[ -f ${path} ]] || continue
 	enable -f "${path}" "${cmd}" &&
