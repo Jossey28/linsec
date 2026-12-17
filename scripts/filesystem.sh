@@ -112,7 +112,7 @@ find /etc/profile.d -type d -print0 |
 #
 # Secure local home directories
 mkdir -p "${log_dir}/home-diffs"
-for entry in "${passwd[@]}"; do
+for entry in "${passwd_arr[@]}"; do
 	IFS=':' read -r -d $'\n' user _ uid gid _ home shell <<<"${entry}"
 	[[ ${shell} =~ /('nologin'|'false')$ || ${home} =~ ^('/'|'/bin')$ ]] && continue
 	perm-fix -s -m 700 -o "${uid}" -g "${gid}" "${home}" "${home}/.ssh" "${home}/.gnupg"
