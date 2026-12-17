@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# TODO: FreeBSD compatibility needed
 
 
 
@@ -13,7 +12,7 @@ mapfile -t shells < <(grep -E '^/' /etc/shells)
 # Compile vanity tags for display in checklists
 # Create reverse-lookup associative array for matching backwards-matching from vanity to IDs
 # Note: the acceptance of system users returns 0 ((falsy)), so it is inverted to match the expected behavior
-confirm 'Exclude system users from audit'
+confirm 'Include system users'
 include_sys_users="${?}"
 declare -A reverse_lookup
 for entry in "${passwd_arr[@]}"; do
