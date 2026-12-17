@@ -16,13 +16,13 @@ mapfile -t shells < <(grep -E '^/' /etc/shells)
 confirm 'Exclude system users from audit'
 include_sys_users="${?}"
 declare -A reverse_lookup
-for entry in "${passwd[@]}"; do
+for entry in "${passwd_arr[@]}"; do
 	IFS=':' read -r -d $'\n' user _ uid gid _ _ shell <<<"${entry}"
 	((include_sys_users)) || [[ "${shell}" =~ /(nologin|false)$ ]] && continue
 	user_vanities+=("$(id -- "${user}") sh=${shell@Q}")
 	reverse_lookup["${user_vanities["$((${#user_vanities[@]} - 1))"]}"]="${user}"
 done
-for entry in "${group[@]}"; do
+for entry in "${groups_arr[@]}"; do
 	IFS=':' read -r -d $'\n' group _ gid _ <<<"${entry}"
 	group_vanities+=("gid=${gid}(${group})")
 	reverse_lookup["${group_vanities["$((${#group_vanities[@]} - 1))"]}"]="${group}"
