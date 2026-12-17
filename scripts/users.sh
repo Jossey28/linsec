@@ -72,13 +72,17 @@ for selection in "${selections[@]}"; do
 	fi
 	user="${reverse_lookup["${selection}"]}"
 	if ((index['Delete user'])); then
-		[[ ${user} == "$(logname)" || ${user} == 'root' ]] && confirm "Are you really sure you want to delete ${user@Q}?"
-		userdel -r -f "${user}"
+		[[ ${user} == "$(logname)" || ${user} == 'root' ]] &&
+			confirm "Are you really sure you want to delete ${user@Q}?" &&
+			userdel -r -f "${user}"
 	fi
 	if ((index['Lock user'])); then
-		[[ ${user} == "$(logname)" || ${user} == 'root' ]] &&
+		if [[ ${user} == "$(logname)" || ${user} == root ]]; then
 			confirm "Are you really sure you want to lock ${user@Q}" &&
 			passwd "${user}" -l
+		else
+			passwd "${user}" -l
+		fi
 	fi
 	if ((index['Remove password'])); then
 		passwd "${user}" -d
