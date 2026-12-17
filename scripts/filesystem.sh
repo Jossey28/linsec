@@ -27,7 +27,7 @@ wait
 #
 # Global Environment Configurations
 #
-reconfig -x replace UMASK 027 /etc/profile
+reconfig -x replace umask 027 /etc/profile
 reconfig -x replace UMASK 027 /etc/login.defs
 reconfig -x replace USERGROUPS_ENAB yes /etc/login.defs
 reconfig -x replace CREATE_HOME yes /etc/login.defs
