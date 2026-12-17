@@ -179,11 +179,11 @@ if [[ -n ${auditd_log_file} && -d ${auditd_log_dir} ]]; then
 fi
 #
 # Disable core dumps
-if [[ -f /etc/security/limits.conf ]]; then
-	grep -q -E '^\s*\*\s+hard\s+core\s+0' /etc/security/limits.conf ||
-		echo '* hard core 0' >>/etc/security/limits.conf &&
-		log i "Disabled core dumps in '/etc/security/limits.conf'."
-fi
+[[ -f /etc/security/limits.conf ]] &&
+	! grep -q -E '^\s*\*\s+hard\s+core\s+0' /etc/security/limits.conf &&
+	echo '* hard core 0' >>/etc/security/limits.conf &&
+	log i "Disabled core dumps in '/etc/security/limits.conf'."
+
 
 
 
