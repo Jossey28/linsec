@@ -32,7 +32,8 @@ done
 #
 files=()
 while IFS='' read -r -d '' path; do
-	[[ $(stat -c %a "${path}") == 700 ]] || files+=("${path}")
+	[[ -L ${path} || -d ${path} ]] && continue
+	[[ $(stat -c %a -- "${path}") == 700 ]] || files+=("${path}")
 done < <(
 	if [[ ${MODE} == staged ]]; then
 		git diff --name-only --cached -z --diff-filter=ACMRTUXB
@@ -42,8 +43,8 @@ done < <(
 )
 ((${#files[@]})) || exit 0
 if ((FIX)); then
-	chmod 700 "${files[@]}"
+	chmod 700 -- "${files[@]}"
 else
 	printf '%s\0' "${files[@]}"
-	((STRICT)) || exit 2
+	if ((STRICT)); then exit 2; fi
 fi
