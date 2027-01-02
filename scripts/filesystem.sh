@@ -5,20 +5,35 @@
 
 
 #
-# Environment Setup
+# Filesystem Reports
 #
-log i 'Conducting filesystem searches for various criterias (this may take a while)...'
-find / -xephem -perm -0002 '(' -type f -o -type d ')' -print0 >"${log_dir}/world-writables.txt" &
-find / -xephem -type f -perm -4000 -print0 >"${log_dir}/suid-binaries.txt" &
-find / -xephem -type f -perm -2000 -print0 >"${log_dir}/sgid-binaries.txt" &
-find / -xephem -nouser -print0 >"${log_dir}/no-user.txt" &
-find / -xephem -nogroup -print0 >"${log_dir}/no-group.txt" &
-find / -xephem -xtype l -print0 >"${log_dir}/broken-symlinks.txt" &
-LC_ALL=C find / -xephem -name '*[! -~]*' -print0 >"${log_dir}/non-ascii-paths.txt" &
-find / -xephem -name '[^a-zA-Z0-9_.]*' -print0 >"${log_dir}/non-alphanumeric-leads.txt" &
-find /etc '(' -uid "+${id_bounds[SYS_UID_MAX]}" -o -gid "+${id_bounds[SYS_GID_MAX]}" ')' >"${log_dir}/etc-user-owned.txt" &
-find /home -mindepth 2 -maxdepth 2 -type f '(' -name .rhosts -o -name .shosts -o -name .netrc -o -name .forward -o -path '/home/*/.ssh/rc' ')' >"${log_dir}/bad-user-configs.txt" &
-wait
+# GNU find's comma operator evaluates every check, even when a previous one
+# matched. Keep the entire list inside the -xephem prune expression.
+filesystem_scan() {
+	local root="${1%/}"
+	LC_ALL=C find "$1" -ignore_readdir_race -regextype posix-extended -xephem '(' \
+		-perm -0002 '(' -type f -o -type d ')' -fprint0 "${log_dir}/world-writables.txt" , \
+		-type f -perm -4000 -fprint0 "${log_dir}/suid-binaries.txt" , \
+		-type f -perm -2000 -fprint0 "${log_dir}/sgid-binaries.txt" , \
+		-nouser -fprint0 "${log_dir}/no-user.txt" , \
+		-nogroup -fprint0 "${log_dir}/no-group.txt" , \
+		-xtype l -fprint0 "${log_dir}/broken-symlinks.txt" , \
+		-name '*[! -~]*' -fprint0 "${log_dir}/non-ascii-paths.txt" , \
+		-name '[^a-zA-Z0-9_.]*' -fprint0 "${log_dir}/non-alphanumeric-leads.txt" , \
+		'(' -path "${root}/etc" -o -path "${root}/etc/*" ')' \
+			'(' -uid "+${id_bounds[SYS_UID_MAX]}" -o -gid "+${id_bounds[SYS_GID_MAX]}" ')' \
+			-fprint0 "${log_dir}/etc-user-owned.txt" , \
+		-type f -regex "${root}/home/[^/]+/[.](rhosts|shosts|netrc|forward|ssh/rc)" \
+			-fprint0 "${log_dir}/bad-user-configs.txt" , \
+		-type f '(' -path "${root}/home/*" -o -path "${root}/root/*" ')' \
+			-iregex '.*[.](ogg|oga|ogv|opus|mp3|wav|flac|avi|mp4|mov|mkv|m4a|webm)' \
+			-fprint0 "${log_dir}/prohibited-media.txt" ')'
+}
+log i 'Scanning the filesystem (this may take a while)...'
+filesystem_scan / || log w 'Filesystem scan incomplete. Some paths could not be checked.'
+if [[ -s ${log_dir}/prohibited-media.txt ]]; then
+	log w "Review possible media files in ${log_dir}/prohibited-media.txt"
+fi
 
 
 
