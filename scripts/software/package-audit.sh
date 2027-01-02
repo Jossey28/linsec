@@ -7,7 +7,7 @@
 #
 # Environment Setup
 #
-# Note: not package names—theyre binaries.
+# Resolve these executable names to their owning packages before offering removal.
 badware=(
 	telnet in.telnetd rsh rwho rusers ftp tftp in.tftpd finger
 	talk in.talkd inetd xinetd rpcbind ypserv ypbind exportfs
@@ -28,6 +28,26 @@ services=(
 	mysqld mariadbd postgres redis-server memcached mongod
 	squid named slapd smbd nmbd dovecot rabbitmq-server node
 )
+
+
+
+
+
+#
+# Review Installed Packages
+#
+# Games and utilities outside PATH may have no matching executable name.
+# Keep these findings separate from the removal menu.
+if [[ ${pkg_backend} == apt-get ]] && command -v dpkg-query &>/dev/null; then
+	if ! dpkg-query -W -f='${db:Status-Status}\t${Package}\t${Version}\n' |
+		awk -F '\t' '$1 == "installed" && $2 ~ /^(manaplus|aisleriot|chntpw|cupp|cupp3|hunt)$/ {
+			print $2 "\t" $3
+		}' >"${log_dir}/package-inventory.txt"; then
+		log w 'Could not complete the installed package inventory.'
+	elif [[ -s ${log_dir}/package-inventory.txt ]]; then
+		log w "Review installed packages in ${log_dir}/package-inventory.txt"
+	fi
+fi
 
 
 
