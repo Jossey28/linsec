@@ -7,7 +7,8 @@
 #
 # Active Module Audit
 #
-# Fetch loaded kernel modules'...
+# Show each loaded module with its description and dependencies.
+readable=()
 mapfile -t mods < <(grep -E -o '^[^ ]+' /proc/modules | sort)
 for mod in "${mods[@]}"; do
 	# Descriptions
@@ -16,13 +17,14 @@ for mod in "${mods[@]}"; do
 	#
 	# Dependencies
 	deps="$(modinfo "${mod}" -F depends)"
-	[[ "${deps}" =~ ^[0-9a-zA-Z_-]+$ ]] && deps=nothing.
+	[[ -z ${deps} ]] && deps=nothing.
 	#
 	# Combine.
 	readable+=("${mod}: ${desc} - Depends on ${deps}")
 done
 #
-# Unload & disable selected modules.
+# Discard the script selections inherited from main.sh before reading modules.
+selections=()
 while IFS=':' read -r -d '' mod desc; do
 	selections+=("${mod}")
 done < <(PS2='Select active modules to stop and disable.' cl-new -m -o "${readable[@]}")

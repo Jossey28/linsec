@@ -13,14 +13,22 @@ if [[ ! -d /lib/modules/$(uname -r) ]]; then
 	exit 11
 fi
 #
-# Subtract list of active modules from list of all modules to get list of inactive modules.
-mapfile -t mods  < <(sort < <(
+# Compare normalized names, counting duplicate module files only once.
+if ! inactive="$(
 	find "/lib/modules/$(uname -r)" -type f -name '*.ko*' -printf '%f\n' |
-		sed 's/_/-/g' |
-		cut -d . -f 1
-	grep -o -E '^\w+' /proc/modules |
-		sed 's/_/-/g'
-) | uniq -u)
-confirm 'Prevent currently unused kernel modules from ever being loaded' &&
-	printf 'install %s /bin/false\n' "${mods[@]}" >>/etc/modprobe.d/hardening.conf
-log i 'The new blacklist can be found at "/etc/modprobe.d/hardening.conf".'
+		awk '
+			{ gsub(/_/, "-", $1) }
+			FILENAME == ARGV[1] { loaded[$1] = 1; next }
+			{ sub(/[.]ko.*/, "", $1) }
+			!($1 in loaded) { print $1 }
+		' /proc/modules - | sort -u
+)"; then
+	log e 'Could not determine inactive kernel modules.'
+	exit 11
+fi
+[[ -n ${inactive} ]] || exit 0
+mapfile -t mods <<<"${inactive}"
+if confirm 'Prevent currently unused kernel modules from ever being loaded'; then
+	printf 'install %s /bin/false\n' "${mods[@]}" >>/etc/modprobe.d/hardening.conf || exit 11
+	log i 'The new blacklist can be found at "/etc/modprobe.d/hardening.conf".'
+fi
