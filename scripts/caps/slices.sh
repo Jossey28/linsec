@@ -7,20 +7,18 @@
 #
 # Modify/Verify
 #
-# Edit/validify slices
-(while
-	systemd-analyze verify cnf/rsc-caps/slice-individual.slice 2> >(grep Invalid) ||
-	systemd-analyze verify cnf/rsc-caps/slice-shared.slice 2> >(grep Invalid)
-do
-	if ((!ran)); then
-		ran=1
-	else
-		log w 'SystemD found issue(s) with your configuration.'
-		log i "After you resume, you'll be made to revise your configurations again."
-		pause 0
+# Some invalid settings generate warnings with a successful exit status.
+slices=(cnf/rsc-caps/slice-individual.slice cnf/rsc-caps/slice-shared.slice)
+command -v systemd-analyze &>/dev/null || exit 11
+while true; do
+	if diagnostics="$(LC_ALL=C systemd-analyze verify "${slices[@]}" 2>&1)" &&
+		[[ ${diagnostics} != *Invalid* && ${diagnostics} != *'Failed to parse'* &&
+			${diagnostics} != *'Unknown key'* && ${diagnostics} != *'Unknown lvalue'* ]]; then
+		break
 	fi
-	"${EDITOR}" cnf/rsc-caps/slice-individual.slice cnf/rsc-caps/slice-shared.slice cnf/rsc-caps/limits.conf
-done)
+	log w "${diagnostics}"
+	"${EDITOR}" "${slices[@]}" cnf/rsc-caps/limits.conf || exit 1
+done
 
 
 
@@ -29,8 +27,8 @@ done)
 #
 # Install
 #
-install -m 640 -o 0 -g 0 -D -v cnf/rsc-caps/slice-individual.slice /etc/systemd/system/user-.slice.d/override.conf
-install -m 640 -o 0 -g 0 -D -v cnf/rsc-caps/slice-shared.slice /etc/systemd/system/user.slice.d/override.conf
+install -m 640 -o 0 -g 0 -D -v cnf/rsc-caps/slice-individual.slice /etc/systemd/system/user-.slice.d/override.conf || exit 1
+install -m 640 -o 0 -g 0 -D -v cnf/rsc-caps/slice-shared.slice /etc/systemd/system/user.slice.d/override.conf || exit 1
 #
 # Reload SystemD
 systemctl daemon-reload

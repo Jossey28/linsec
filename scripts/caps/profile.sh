@@ -7,8 +7,9 @@
 #
 # Environment
 #
-declare -r file_export="/etc/profile.d/linsec-profile-$(date +%s).sh"
-exec {out}>"${file_export}"
+# Test BASH_VERSION when the login shell sources the profile.
+# shellcheck disable=SC2016
+profile=('[ -n "${BASH_VERSION:-}" ] || return 0')
 
 
 
@@ -18,16 +19,20 @@ exec {out}>"${file_export}"
 # Shell Opts (via set)
 #
 declare -A unselected=()
-while IFS='' read -r -d $'\n' index; do
-	unselected+=(["${index}"]='')
-done < <(set -o | cut -d $'\t' -f 1)
+while read -r index _; do
+	unselected["${index}"]=''
+done < <(set -o)
 selected=()
 while IFS='' read -r -d '' index; do
 	selected+=("${index}")
 	unset "unselected[${index}]"
 done < <(PS2='Select sets to enable (unselected ones are presumed disabled)' cl-new -m -o "${!unselected[@]}")
-printf 'set -%s' "${selected[@]}" >"${out}"
-printf 'set +%s' "${unselected[@]}" >"${out}"
+for index in "${selected[@]}"; do
+	profile+=("set -o ${index}")
+done
+for index in "${!unselected[@]}"; do
+	profile+=("set +o ${index}")
+done
 
 
 
@@ -45,8 +50,8 @@ while IFS='' read -r -d '' index; do
 	selected+=("${index}")
 	unset "unselected[${index}]"
 done < <(PS2='Select shell options to enable, ones not selected will be disabled.' cl-new -m -o "${!unselected[@]}")
-echo "shopt -s ${selected[*]}" >"${out}"
-echo "shopt -u ${unselected[*]}" >"${out}"
+((${#selected[@]})) && profile+=("shopt -s ${selected[*]}")
+((${#unselected[@]})) && profile+=("shopt -u ${!unselected[*]}")
 
 
 
@@ -59,11 +64,11 @@ declare -A unselected=()
 while IFS=$' ' read -r _ builtin; do
 	unselected+=(["${builtin}"]='')
 done < <(enable)
+disables=()
 while IFS='' read -r -d '' index; do
 	disables+=("${index}")
-	unset 'unselected["${index}"]'
-done < <(PS2='Select shell options to disable.' cl-new -m -o "${!unselected[@]}")
-echo "enable -n ${disables[*]}" >"${out}"
+done < <(PS2='Select Bash builtins to disable.' cl-new -m -o "${!unselected[@]}")
+((${#disables[@]})) && profile+=("enable -n ${disables[*]}")
 
 
 
@@ -72,26 +77,17 @@ echo "enable -n ${disables[*]}" >"${out}"
 #
 # Umask
 #
-until (
-	if [[ ! ${umask} =~ ^[0-9]{1,4}$ ]]; then
-		log i 'UMASK must be between 1-4 digits.'
-		exit 1
-	fi
-	if ! bash -t -c "umask ${umask}" &>/dev/null; then
-		log i 'Each digit of the UMASK must be a sum of some combination of 1, 2 and 4.'
-		exit 2
-	fi
-); do
-	IFS='' read -r -p 'Please enter a UMASK: ' -d $'\n' umask
+until [[ ${umask} =~ ^[0-7]{1,4}$ ]]; do
+	IFS='' read -r -p 'Please enter a UMASK: ' umask || exit 1
 done
-echo "umask ${umask}" >"${out}"
+profile+=("umask ${umask}")
 
 
 
 
 
 #
-# Miscelaneous
+# Miscellaneous
 #
 declare -A unselected=(
 	['Disable LD_PRELOAD']="declare -r LD_PRELOAD=''"
@@ -99,8 +95,8 @@ declare -A unselected=(
 	['Harden Bash history']="declare -r HISTFILE HISTSIZE='-1' HISTFILESIZE='-1' HISTIGNORE='' HISTCONTROL='ignoreboth'"
 )
 while IFS='' read -r -d '' index; do
-	echo "${unselected["${index}"]}" >"${out}"
-done < <(PS2='Select miscelaneous configurations to apply' cl-new -m -o "${!unselected[@]}")
+	profile+=("${unselected["${index}"]}")
+done < <(PS2='Select miscellaneous configurations to apply' cl-new -m -o "${!unselected[@]}")
 
 
 
@@ -124,4 +120,5 @@ if ((${#existing[@]})); then
 		;;
 	esac
 fi
-printf '%s\n' "${profile[@]}" >"${out}"
+file_export="$(mktemp /etc/profile.d/linsec-profile-XXXXXXXX.sh)" || exit 1
+printf '%s\n' "${profile[@]}" >"${file_export}" && chmod 644 "${file_export}"
