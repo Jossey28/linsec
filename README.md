@@ -32,6 +32,17 @@ manager which package owns each file. Review unknown owners before proceeding.
 
 Note-worthy findings that don't fit on a terminal are written to `logs/<date>/` inside the repository directory.
 
+## Account management
+
+In `scripts/users.sh`, choose **Modify user accounts** to edit individual accounts,
+or **Delete users** to review a batch. Select names with Space, press Enter and
+confirm the list once. Deletion keeps home directories. Linsec skips protected
+accounts and accounts whose UID changed since startup. If it cannot check active
+sessions, it cancels the batch.
+
+The runner lists failed scripts and their exit codes after the remaining scripts
+finish. It returns the first failure code.
+
 ## Regression tests
 
 Run these from the repository root with the submodule initialized. The tests
@@ -40,6 +51,7 @@ regular user.
 
 ```bash
 bash tests/linux-regression.sh
+bash tests/account-regression.sh
 bash tests/history-regression.sh
 bash tests/service-regression.sh
 ```
