@@ -19,14 +19,14 @@ for function in ./bash-lib/*.sh; do
 	source "${function}"
 done
 #
-# Set editor
+# Check the executable even when EDITOR contains an absolute path.
 export EDITOR
-hash "${EDITOR}" &>/dev/null || for EDITOR in nano micro mcedit tilde joe e3 hx nvim vim vi kak emacs ed mp jed ash vis sam; do
-	hash "${EDITOR}" &>/dev/null && break
+type -P -- "${EDITOR}" &>/dev/null || for EDITOR in nano micro mcedit tilde joe e3 hx nvim vim vi kak emacs ed mp jed ash vis sam; do
+	type -P -- "${EDITOR}" &>/dev/null && break
 done
-until hash "${EDITOR}" &>/dev/null; do
+until type -P -- "${EDITOR}" &>/dev/null; do
 	log w 'The EDITOR variable is invalid or undeclared.'
-	read -e -r -p 'Type a text editor and hit [ENTER] to confirm: ' EDITOR
+	read -e -r -p 'Type a text editor and hit [ENTER] to confirm: ' EDITOR || exit 1
 done
 #
 # Performance optimizations—not strictly necessary but great to have enabled.
@@ -137,6 +137,9 @@ pause 0
 #
 # Script Selection
 #
+# Save failures for the final summary. SIGINT has its own restart prompt.
+failed_scripts=()
+failed_statuses=()
 mapfile -t -d '' scripts < <(find scripts -name '*.sh' -print0 | sort -z)
 mapfile -t -d '' selections < <(PS2='Choose a script to run' cl-new -m "${scripts[@]}")
 for script in "${selections[@]}"; do
@@ -146,11 +149,15 @@ for script in "${selections[@]}"; do
 		trap 'exit 130' SIGINT
 		source "${script}"
 	)
-	if ((${?} == 130)); then
+	script_status="${?}"
+	if ((script_status == 130)); then
 		log i 'Sending SIGINT (CTRL + C) during execution sends you here:'
 		log i 'SIGINT again to terminate, press any key to restart or wait 10 seconds to continue execution of the selected scripts.'
 		pause 10 || continue
 		exec "${ABSOLUTE_SELF}"
+	elif ((script_status != 0)); then
+		failed_scripts+=("${script}")
+		failed_statuses+=("${script_status}")
 	fi
 done
 
@@ -161,6 +168,9 @@ done
 #
 # Exit
 #
+for i in "${!failed_scripts[@]}"; do
+	log e "script ${failed_scripts[i]@Q} failed with exit code ${failed_statuses[i]}."
+done
 hash git &>/dev/null && repo_version="$(git log | head -n 1)"
 cat <<-EOF
 	  ---{=========}###[@]###{===========}---
@@ -171,8 +181,13 @@ cat <<-EOF
 	Repository version:    ${repo_version:-git not installed}
 	Operating system:      ${os_info[PRETTY_NAME]} ${os_info[VERSION_ID]}
 	Startup checks failed: ${#errors[@]}
+	Scripts failed:        ${#failed_scripts[@]}
 	Log directory:         ${log_dir@Q}
 	# of logs:             $(files=("${log_dir}"/*.txt); printf '%d' "${#files[@]}")
 
 EOF
+# Return the first failure even when later scripts succeeded.
+if ((${#failed_scripts[@]})); then
+	exit "${failed_statuses[0]}"
+fi
 exit 0
