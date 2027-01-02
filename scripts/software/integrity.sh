@@ -84,10 +84,18 @@ case "${pkg_backend}" in
 	)
 	;;
 'pacman')
+	# pacman also returns nonzero when it finds missing files.
+	check_status=0
+	check_output="$(LC_ALL=C pacman -Q -k)" || check_status=$?
 	mapfile -t options < <(
-		pacman -Q -k 2>&1 |
-			awk '/gaps in/ {print $2}'
+		awk '/^[^:]+: [0-9]+ total files?, [1-9][0-9]* missing files?$/ {
+			sub(/:.*/, ""); print
+		}' <<<"${check_output}"
 	)
+	if ((check_status != 0 && !${#options[@]})); then
+		log e 'Could not complete the pacman integrity check.'
+		exit "${check_status}"
+	fi
 	;;
 'pkg')
 	mapfile -t options < <(
@@ -102,6 +110,7 @@ if ((!${#options[@]})); then
 	exit 0
 fi
 mapfile -t -d '' selections < <(PS2='Select packages to reinstall—the listed packages have been found to deviate from base installation.' cl-new -m -o "${options[@]}")
+((${#selections[@]})) || exit 0
 case "${pkg_backend}" in
 'apt-get')
 	"${pkg_backend}" install --reinstall -y "${selections[@]}"
