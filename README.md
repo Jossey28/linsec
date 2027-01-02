@@ -42,7 +42,25 @@ regular user.
 bash tests/linux-regression.sh
 bash tests/history-regression.sh
 bash tests/service-regression.sh
+bash tests/audit-regression.sh
 ```
+
+## Security audit reports
+
+- `scripts/software/certificates.sh` checks local TLS trust in NSS and Chromium
+  databases, managed Chromium policies and local system anchors. It requires
+  Python 3.9+ with SQLite. Compare the SHA-256 fingerprints in `certificates.txt`
+  with your approved certificates. For a pending journal, close the browser and
+  rerun the check. Review other `Incomplete` entries manually.
+- On Debian-based systems, `scripts/software/package-audit.sh` lists selected
+  installed games and utilities in `package-inventory.txt`. Inventory matches
+  alone never add a package to the removal menu.
+- `scripts/filesystem.sh` reports possible media under `/home` and `/root` in
+  `prohibited-media.txt`. Its scan reports use NUL-separated paths. To review
+  them from the log directory, run `xargs -0 -r printf '%q\n' <prohibited-media.txt`.
+
+These findings are for manual review. The filesystem script also applies its
+existing permission changes.
 
 ## Full Documentation
 
