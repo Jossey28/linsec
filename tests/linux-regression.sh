@@ -115,3 +115,60 @@ test_history() (
 test_history '' 14
 test_history $'0\ninvalid\n401\n24' 24
 echo 'PASS password history menu, default, validation and replacement'
+
+# 0d3be17. The unix profile contains four PAM stacks. Only the two password
+# sections accept minlen, and enforcing it again must replace the old value.
+unix_profile="$tmp/usr/share/pam-configs/unix"
+cat >"$unix_profile" <<'PROFILE'
+Auth:
+	required pam_unix.so nullok
+Password:
+	required pam_unix.so use_authtok minlen=8
+Password-Initial:
+	required pam_unix.so
+Account:
+	required pam_unix.so
+Session:
+	required pam_unix.so
+PROFILE
+test_minlen() (
+	PATH="$tmp/bin"
+	declare -A os_info=([ID]=debian)
+	sed_delim=$'\x01'
+	passwd_arr=()
+	apt-get() { :; }
+	reconfig() { :; }
+	pam-auth-update() { :; }
+	confirm() { return 0; }
+	cl-new() { printf '%s\0' 'Enforce minimum password length'; }
+	source "$tmp/auth.sh" <<<"$1" >/dev/null
+)
+sed -e 's/minlen=8/minlen=16/' -e '/^Password-Initial:/{n;s/$/ minlen=16/;}' "$unix_profile" >"$tmp/expected"
+test_minlen ''
+test_minlen $'0\n16'
+cmp "$tmp/expected" "$unix_profile" || fail 'minimum length applied outside password sections or duplicated'
+echo 'PASS password length replacement and PAM section selection'
+
+# Password expiry changes must respect configured UID bounds, login shells and
+# both operator identities while still updating the date for eligible accounts.
+printf 'PASS_MIN_DAYS\t0\nPASS_MAX_DAYS 99\n# PASS_WARN_AGE 7' >"$tmp/etc/login.defs"
+(
+	PATH="$tmp/bin"
+	declare -A os_info=([ID]=debian) id_bounds=([UID_MIN]=1200 [UID_MAX]=1300)
+	SUDO_USER=admin SUDO_UID=1201
+	passwd_arr=('root:x:0:0::/root:/bin/bash' 'sync:x:4:0::/bin:/bin/sync'
+		'service:x:1199:100::/srv:/bin/bash' 'console:x:1200:100::/home/console:/bin/bash'
+		'admin:x:1201:100::/home/admin:/bin/bash' 'locked:x:1202:100::/:/usr/sbin/nologin'
+		'regular:x:1300:100::/home/r:/bin/sh' 'outside:x:1301:100::/home/o:/bin/sh')
+	apt-get() { :; }
+	cl-new() { :; }
+	source bash-lib/reconfig.sh
+	logname() { echo console; }
+	date() { echo 2027-01-02; }
+	chage() { echo "$*" >>"$tmp/expiry"; }
+	source "$tmp/auth.sh"
+)
+[[ $(<"$tmp/expiry") == $'-m 1 -M 31 -W 27 regular\n-d 2027-01-02 regular' ]] || fail 'password expiry targets'
+[[ $(<"$tmp/etc/login.defs") == $'PASS_MIN_DAYS 1\nPASS_MAX_DAYS 31\n# PASS_WARN_AGE 7\nPASS_WARN_AGE 27' ]] ||
+	fail 'login.defs contains duplicate or joined password defaults'
+echo 'PASS password ageing defaults, account scope and date reset'

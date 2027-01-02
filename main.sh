@@ -45,17 +45,11 @@ unset builtin
 #
 # Shell Opts & Helper Variables
 #
-# Create logging directory
-# Detect init system
-# Define secure UMASK
-# Make a pipeline's exit code the exit code of the last failed command of the pipelines
-# Load users into arrays by type
-# Store OS details in an associative array
-# Store package manager in variable
 log_dir="$(pwd)/logs/$(date +%s)" && mkdir -p "${log_dir}" || exit 3
 init="$(ps -p 1 -o comm=)"
 set -o pipefail
 shopt -s nullglob
+# Keep defaults for missing, commented or malformed login.defs entries.
 declare -A id_bounds=(
 	[UID_MIN]=1000
 	[UID_MAX]=60000
@@ -67,8 +61,8 @@ declare -A id_bounds=(
 	[SYS_GID_MAX]=999
 )
 while IFS=' ' read -r -d $'\n' key value; do
-	id_bounds["${key#'#'}"]="${value}"
-done < <(awk '/^#?[[:space:]]*(SYS_)?(U|G)ID_(MIN|MAX)[[:space:]]+[[:digit:]]+/ {print $1, $2}' /etc/login.defs)
+	id_bounds["${key}"]="${value}"
+done < <(awk '$1 ~ /^(SYS_)?(U|G)ID_(MIN|MAX)$/ && $2 ~ /^[[:digit:]]+$/ {print $1, $2}' /etc/login.defs)
 mapfile -t passwd_arr </etc/passwd
 mapfile -t groups_arr </etc/group
 declare -A os_info
@@ -81,7 +75,7 @@ for pkg_backend in apt-get dnf yum pacman pkg; do
 	hash "${pkg_backend}" &>/dev/null && break
 	unset pkg_backend
 done
-export log_dir init os_info pkg_backend id_bounds passwd group
+export log_dir init os_info pkg_backend id_bounds
 
 
 
@@ -92,10 +86,6 @@ export log_dir init os_info pkg_backend id_bounds passwd group
 #
 log i 'Running environment checks...'
 #
-# 1. Is this running in Bash & NOT sourced?
-# 2. Does this script have root permissions?
-# 3. Is the active initialization system SystemD?
-# 4. Is the output a terminal?
 [[ ${BASH_SOURCE[0]} == "${0}" ]] || errors+=('script cannot be sourced and requires Bash interpreter.')
 [[ ${EUID} -eq 0 ]] || errors+=("UID 0 required—try: sudo '${ABSOLUTE_SELF}.")
 [[ ${init} =~ ^(systemd|init)$ ]] || errors+=('your system must be using SystemD or init.')
@@ -119,9 +109,9 @@ fi
 
 
 #
-# DLL Audit
+# Shared Library Ownership
 #
-log w 'Please carefully review the below list of DLLs:'
+log w 'Review the following shared libraries and their package owners:'
 mapfile -t ldds < <(
 	which ps ss ls netstat find passwd whoami 2>/dev/null |
 		unshare -n runuser -u nobody -- xargs -n 1 -r -d '\n' ldd |
@@ -129,6 +119,7 @@ mapfile -t ldds < <(
 		xargs -r -d '\n' realpath -e |
 		sort -u
 )
+# Empty fields preserve the index of each library whose owner is unknown.
 mapfile -t -d '' owners < <(ufpm query-owner "${ldds[@]}")
 for i in "${!ldds[@]}"; do
 	if [[ -n ${owners[i]} ]]; then

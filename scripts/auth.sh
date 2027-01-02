@@ -96,14 +96,25 @@ for selection in "${selections[@]}"; do
 			confirm 'Continue anyway' || continue
 		fi
 		echo 'Enter a minimum password length (default 14):'
-		response=''
-		while [[ ! ${response} =~ ^[0-9]+$ ]]; do
-			read -e -r -p '> ' response
-			[[ -z ${response} ]] && response=14
-			[[ ! ${response} =~ ^[0-9]+$ ]] && log e 'Please enter a valid positive integer.'
+		while true; do
+			read -e -r -p '> ' response || exit 1
+			response="${response:-14}"
+			[[ ${response} =~ ^[1-9][0-9]*$ ]] && break
+			log e 'Please enter a valid positive integer.'
 		done
-		sed -i "\\${sed_delim}pam_unix\.so${sed_delim}s${sed_delim}\$${sed_delim}	minlen=${response}${sed_delim}" /usr/share/pam-configs/unix &&
-			log i "Minimum password length set to ${response}."
+		# Keep the current profile section in the hold space. pam_unix is
+		# also used by Auth, Account and Session, which do not take minlen.
+		sed -E -i '
+			/^[[:alpha:]]/h
+			/^[[:space:]]+[^#[:space:]].*pam_unix[.]so([[:space:]]|$)/ {
+				x
+				/^Password(-Initial)?:/! { x; b; }
+				x
+				s/[[:space:]]+minlen=[0-9]+\b//g
+				s/$/ minlen='"$response"'/
+			}
+		' /usr/share/pam-configs/unix || exit 1
+		log i "Minimum password length set to ${response}."
 		;;
 	debian:remember)
 		# Run after pwquality (1024) and before unix (256). With no previous
@@ -225,9 +236,17 @@ PASS_WARN_AGE=27
 reconfig -x replace PASS_MIN_DAYS "${PASS_MIN_DAYS}" /etc/login.defs
 reconfig -x replace PASS_MAX_DAYS "${PASS_MAX_DAYS}" /etc/login.defs
 reconfig -x replace PASS_WARN_AGE "${PASS_WARN_AGE}" /etc/login.defs
+# Apply ageing and reset the change date only for regular login accounts.
+# The console user and the sudo caller can be different people.
+operator="$(logname 2>/dev/null)" || operator=''
+uid_min="${id_bounds[UID_MIN]:-1000}"
+uid_max="${id_bounds[UID_MAX]:-60000}"
 for entry in "${passwd_arr[@]}"; do
-	IFS=':' read -r -d $'\n' user _ _ _ _ _ shell <<<"${entry}"
-	[[ ${shell} =~ /('nologin'|'false')$ || ${user} == "$(logname)" ]] && continue
+	IFS=':' read -r user _ uid _ _ _ shell <<<"${entry}"
+	[[ ${uid} =~ ^[1-9][0-9]*$ ]] || continue
+	((uid >= uid_min && uid <= uid_max)) || continue
+	[[ ${shell} =~ /(nologin|false|sync)$ || ${user} == root || ${user} == "${operator}" ||
+		${user} == "${SUDO_USER:-}" || ${uid} == "${SUDO_UID:-}" ]] && continue
 	timestamp="$(date +%Y-%m-%d)"
 	chage -m "${PASS_MIN_DAYS}" -M "${PASS_MAX_DAYS}" -W "${PASS_WARN_AGE}" "${user}" &&
 		log i "${user@Q}'s password min/max/warn timings set to ${PASS_MIN_DAYS}/${PASS_MAX_DAYS}/${PASS_WARN_AGE} (in days)."
