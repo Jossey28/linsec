@@ -15,7 +15,10 @@ jobs:
       - run: |
           git config user.name "bot"
           git config user.email "bot@users.noreply.github.com"
-          curl https://raw.githubusercontent.com/trumb/nginx-hardening/refs/heads/main/security-hardening.conf > cnf/nginx/security-hardening.conf || exit 1
+          snippet="$(mktemp)"
+          curl --fail --silent --show-error https://raw.githubusercontent.com/trumb/nginx-hardening/refs/heads/main/security-hardening.conf --output "$snippet" || exit 1
+          test -s "$snippet" || exit 1
+          cat "$snippet" > cnf/nginx/security-hardening.conf
           git add cnf/nginx/security-hardening.conf
           git diff --cached --quiet || git commit -m "update(cnf/nginx/security-hardening.conf): pull upstream changes."
           git push

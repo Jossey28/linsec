@@ -59,7 +59,7 @@ directives=(
 	"listen"
 )
 for directive in "${directives[@]}"; do
-	sed -E -i "\\${sed_delim}^[[:space:]]*${directive}[[:space:]]${sed_delim}d" "${nginx[config]}"
+	sed -E -i "\\${sed_delim}^[[:space:]]*${directive}([[:space:]]|$)${sed_delim}d" "${nginx[config]}"
 done
 #
 # Create TLS snippet
