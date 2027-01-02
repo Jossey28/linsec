@@ -87,20 +87,24 @@ case "${selection}" in
 	;;
 *'(pf)'*)
 	pkg install -f -y FreeBSD-pf && log i 'Reinstalled pf.'
-	mv -v /etc/pf.conf{,"${suffix}"} && log i 'Backed up current pf configuration.'
-	install -o 0 -g wheel -m 640 cnf/pf.conf /etc/pf.conf && log i 'Installed preset pf configuration.'
-	if pfctl -n -f /etc/pf.conf; then
-		log i 'Passed syntax check.'
-		rm -v "/etc/pf.conf${suffix}"
-		pfctl -f /etc/pf.conf && log i 'Reloaded pf configuration.'
+	backup="/etc/pf.conf${suffix}"
+	if [[ -e /etc/pf.conf ]]; then
+		mv -v /etc/pf.conf "${backup}" || exit 11
+		log i 'Backed up current pf configuration.'
+	fi
+	if install -o 0 -g wheel -m 640 cnf/pf.conf /etc/pf.conf &&
+		pfctl -n -f /etc/pf.conf && pfctl -f /etc/pf.conf; then
+		log i 'Reloaded pf configuration.'
+		[[ ! -f ${backup} ]] || rm -v "${backup}"
 	else
-		log e 'New pf configuration failed syntax check.'
-		if [[ -f /etc/pf.conf.bak ]]; then
-			mv -v -f /etc/pf.conf{"${suffix}",} && log i 'Restored original pf configuration.'
+		log e 'Failed to install, validate or load the new pf configuration.'
+		if [[ -f ${backup} ]]; then
+			mv -v -f "${backup}" /etc/pf.conf || exit 11
 			pfctl -f /etc/pf.conf && log i 'Reloaded original pf configuration.'
 		else
-			rm -v /etc/pf.conf{,"${suffix}"}
+			rm -f /etc/pf.conf
 		fi
+		exit 11
 	fi
 	sysrc pf_enable=YES
 	service pf restart
