@@ -47,16 +47,26 @@ case "${init}" in
 		#
 		# Normal files
 		elif [[ -f ${path} ]]; then
-			custom_svcs+=("${path@Q}")
+			custom_svcs+=("${path}")
 			log w "Custom service: ${path@Q}"
 		fi
 	done < <(find /etc/systemd/system -maxdepth 1 -mindepth 1 -print0)
-	printf '%s\0' "${masked_svcs[@]}" >"${log_dir}/masked-services.txt"
-	printf '%s\0' "${custom_symlinked_svcs[@]}" >"${log_dir}/custom-services-(symlinked).txt"
-	printf '%s\0' "${overrides_dirs[@]}" >"${log_dir}/service-overrides-dirs.txt"
-	printf '%s\0' "${depends_dirs[@]}" >"${log_dir}/service-dependencies-dirs.txt"
-	printf '%s\0' "${unknown_dirs[@]}" >"${log_dir}/service-unknown-dirs.txt"
-	printf '%s\0' "${custom_svcs[@]}" >"${log_dir}/custom-services.txt"
+	# With no arguments, printf would write a NUL for a nonexistent path.
+	write_paths() {
+		local file="$1"
+		shift
+		if (($#)); then
+			printf '%s\0' "$@" >"${log_dir}/${file}"
+		else
+			: >"${log_dir}/${file}"
+		fi
+	}
+	write_paths masked-services.txt "${masked_svcs[@]}"
+	write_paths 'custom-services-(symlinked).txt' "${custom_symlinked_svcs[@]}"
+	write_paths service-overrides-dirs.txt "${overrides_dirs[@]}"
+	write_paths service-dependencies-dirs.txt "${depends_dirs[@]}"
+	write_paths service-unknown-dirs.txt "${unknown_dirs[@]}"
+	write_paths custom-services.txt "${custom_svcs[@]}"
 	;;
 'init')
 	case "${pkg_backend}" in

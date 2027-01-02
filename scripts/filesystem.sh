@@ -158,13 +158,16 @@ find /etc/cron.{hourly,daily,weekly,monthly} -print0 |
 # Logs
 #
 # General Logs
-mapfile -t -d '' restore < <(find /var/log -perm 2000 -type d -print0)
+# Remember directories that inherit their group so the mode reset preserves SGID.
+mapfile -t -d '' restore < <(find /var/log -perm -2000 -type d -print0)
 perm-fix -s -m 755 -o 0 -g 0 /var/log
 find /var/log -mindepth 1 -type f -print0 |
 	perm-fix -s -m 640
 find /var/log -mindepth 1 -type d -print0 |
 	perm-fix -s -m 750
-chmod g+s "${restore[@]}"
+if ((${#restore[@]})); then
+	chmod g+s -- "${restore[@]}"
+fi
 #
 # AuditD logs
 auditd_log_file="$(awk -F ' = ' '/^\s*log_file/ { print $2 }' /etc/audit/auditd.conf 2>/dev/null)"
