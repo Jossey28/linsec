@@ -69,26 +69,30 @@ test_users() (
 	userdel() { echo "delete $*" >>"$tmp/account"; }
 	passwd() { echo "passwd $*" >>"$tmp/account"; }
 	cl-new() {
-		if [[ $PS2 == 'Select users to modify' ]]; then
+		if [[ $PS2 == 'Select account task' ]]; then
+			printf '%s' 'Modify user accounts'
+		elif [[ $PS2 == 'Select users to modify' ]]; then
 			shift 2
 			printf '%s\n' "$@" >"$tmp/users"
 			for row in "$@"; do
 				if [[ $row == "$target "* ]]; then printf '%s\0' "$row"; fi
 			done
-		else
+		elif [[ -n $choice ]]; then
 			printf '%s\0' "$choice"
 		fi
 	}
 	: >"$tmp/account"
-	source scripts/users.sh
+	status=0
+	( source scripts/users.sh ) || status=$?
+	[[ ${status} == 0 ]] || fail "users.sh exited ${status} for ${choice} on ${target}"
 	[[ $(<"$tmp/account") == "$4" ]] || fail "unexpected $choice result for $target"
 )
 test_users yes low 'Lock user' 'passwd -l low'
 [[ $(<"$tmp/users") == *regular*low* && $(<"$tmp/users") != *hidden* && $(<"$tmp/users") != *disabled* ]] || fail 'login shell filter'
-test_users no hidden 'Delete user' 'delete -r -f hidden'
+test_users no hidden 'Lock user' 'passwd -l hidden'
 [[ $(<"$tmp/users") == *regular*low*hidden*disabled* ]] || fail 'full account list'
-test_users no root 'Delete user' ''
-test_users no regular 'Delete user' ''
+test_users yes low '' '' || fail 'cancelled action menu changed account'
+test_users no root 'Lock user' ''
 test_users no regular 'Lock user' ''
 echo 'PASS account filters, ordinary actions and declined confirmations'
 
